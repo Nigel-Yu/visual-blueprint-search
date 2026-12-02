@@ -1,3 +1,8 @@
 {
-  "python-envs.defaultEnvManager": "ms-python.python:venv"
+  "python-envs.defaultEnvManager": "ms-python.python:venv",
+  "terminal.integrated.env.windows": {
+    "UV_PROJECT_ENVIRONMENT": ".venv-local"
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv-local",
+  "python.terminal.useEnvFile": true
 }
