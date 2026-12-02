@@ -2,7 +2,7 @@ from google import genai
 from dotenv import load_dotenv
 import base64
 
-prompt = """Read the attached handwritten math page and create a search record
+png_prompt = """Read the attached handwritten math page and create a search record
 that would help me find this page later.
 
 Return only a valid JSON object with two fields:
@@ -17,11 +17,12 @@ Do not solve, correct, or complete the work."""
 def main():
   load_dotenv()
   client = genai.Client()
+
   file = client.files.upload(file="./imports/PCH Notes/PCH Notes-1.png")
   interaction = client.interactions.create(
       model="gemini-3.5-flash-lite",
       input=[
-        {"type": "text", "text": prompt},
+        {"type": "text", "text": png_prompt},
         {
             "type": "image",
             "uri": file.uri,
@@ -29,7 +30,7 @@ def main():
         }
     ]
   )
-  print(interaction.output_text)
+  print(interaction.output_text) # type: ignore
 
 if __name__ == "__main__":
   main()

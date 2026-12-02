@@ -4,7 +4,7 @@ def main() -> None:
     with open("output.text", "w", encoding="utf-8") as out:
         for page in doc:
             text = page.get_text()
-            out.write(text)
+            out.write(str(text))
             out.write("\f") # page delimitter
             print(text)
     doc.close()
