@@ -117,7 +117,8 @@ OUTPUT
 - Escape special characters correctly for JSON.
 - Do not include Markdown, code fences, explanations, or additional fields."""
 
-def get_json(path):
+def get_json(name):
+  path = "imports/" + name
   load_dotenv()
   client = genai.Client()
   with open(path, 'rb') as f:

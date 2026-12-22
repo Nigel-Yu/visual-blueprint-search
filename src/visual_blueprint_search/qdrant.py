@@ -8,17 +8,20 @@ embedder_name = "BAAI/bge-small-en"
 reranker_name = "Xenova/ms-marco-MiniLM-L-6-v2"
 reranker = TextCrossEncoder(reranker_name)
 collection_name = "collection_1"
-
+reranker_threshold = -2
 
 class Qdrant:
   def __init__(self):
+    # TODO: change to local host
     self.client = QdrantClient(":memory:") # running from RAM
-    
-  def create_collection(self):
     # client = QdrantClient(url="http://localhost:6333")
+
+  def create_collection(self):
     self.client.create_collection(
       collection_name=collection_name,
-      vectors_config=models.VectorParams(size=self.client.get_embedding_size(embedder_name), distance=models.Distance.COSINE)
+      vectors_config=models.VectorParams(
+        size=self.client.get_embedding_size(embedder_name),
+        distance=models.Distance.COSINE) # dot product of 2 vectors (similarity in angle, not magnitude)
     )
 
   def embed(self, embed_text, payload):
@@ -29,28 +32,27 @@ class Qdrant:
       )
     print("Embedding finished.")
     
-  def search (self, text):
-    initial_ranking = self.client.query_points( # semantic search from embeddings to narrow down possible candidates
+  def search(self, text):
+    # semantic first stage retrieval search
+    initial_ranking = self.client.query_points( 
       collection_name=collection_name,
       query=models.Document(
         text=text,
         model=embedder_name
       ),
-      limit=5
+      limit=10
     )
-    initial_list = [
-      point.payload["search_text"]
+    payloads = [
+      point.payload
       for point in initial_ranking.points
-      if point.payload is not None and "search_text" in point.payload
+      if point.payload is not None
     ]
-    new_scores = list(
-    reranker.rerank(text, initial_list)
-    )  # returns scores between query and each document
 
-    ranking = [
-        (i, score) for i, score in enumerate(new_scores)
-    ]  # saving document indices
-    ranking.sort(
-        key=lambda x: x[1], reverse=True
-    )  # sorting them in order of relevance defined by reranker
-    return initial_list[ranking[0][0]]
+    search_texts = [payload["search_text"] for payload in payloads]
+    final_ranking = [ # final filtered ranking
+      {"score": float(score), "payload": payload}
+      for payload, score in zip(payloads, reranker.rerank(text, search_texts))
+      if score > reranker_threshold
+    ]
+    final_ranking.sort(key=lambda result: result["score"], reverse=True) # sort ranking, starting with highest score / most relevant answer
+    return final_ranking
