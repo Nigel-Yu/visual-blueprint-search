@@ -65,6 +65,10 @@ def save_extraction(document_id, extracted_document):
     json.dump(extracted_document, f, indent=4)
     edit_document_status(document_id, "extracted")
 
+def get_extraction(document_id):
+  with open(get_new_document_path(document_id) / "extraction.json", "r", encoding="utf-8") as f:
+    return json.load(f)
+  
 def get_hash(path):
   with open(path, "rb") as f: # read only binary mode
     digest = hashlib.file_digest(f, "sha256")

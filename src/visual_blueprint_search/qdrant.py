@@ -13,26 +13,28 @@ reranker_threshold = -2
 class Qdrant:
   def __init__(self):
     # TODO: change to local host
-    self.client = QdrantClient(":memory:") # running from RAM
-    # client = QdrantClient(url="http://localhost:6333")
+    # self.client = QdrantClient(":memory:") # running from RAM
+    self.client = QdrantClient(host="localhost", port=6333)
 
   def create_collection(self):
-    self.client.create_collection(
-      collection_name=collection_name,
-      vectors_config=models.VectorParams(
-        size=self.client.get_embedding_size(embedder_name),
-        distance=models.Distance.COSINE) # dot product of 2 vectors (similarity in angle, not magnitude)
-    )
+    if not self.client.collection_exists(collection_name):
+      self.client.create_collection(
+        collection_name=collection_name,
+        vectors_config=models.VectorParams(
+          size=self.client.get_embedding_size(embedder_name),
+          distance=models.Distance.COSINE) # dot product of 2 vectors (similarity in angle, not magnitude)
+      )
 
   def embed(self, embed_text, payload):
     self.client.upload_collection(
       collection_name=collection_name,
       vectors=[models.Document(text=text, model=embedder_name) for text in embed_text],
-      payload=payload
+      payload=payload,
+      wait=True
       )
     print("Embedding finished.")
     
-  def search(self, text):
+  def search(self, text, id):
     # semantic first stage retrieval search
     initial_ranking = self.client.query_points( 
       collection_name=collection_name,
@@ -40,7 +42,8 @@ class Qdrant:
         text=text,
         model=embedder_name
       ),
-      limit=10
+      query_filter=models.Filter(must=[models.FieldCondition(key="document_id", match=models.MatchValue(value=str(id)))]),
+      limit=15
     )
     payloads = [
       point.payload

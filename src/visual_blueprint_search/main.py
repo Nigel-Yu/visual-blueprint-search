@@ -1,11 +1,11 @@
+import sys
+
 from visual_blueprint_search.pdf_vision import get_json
 from visual_blueprint_search.qdrant import Qdrant
-from visual_blueprint_search.storage import add_to_documents, save_extraction, get_document_status
+from visual_blueprint_search.storage import add_to_documents, save_extraction, get_document_status, get_extraction, edit_document_status
 import pymupdf
 
 def main() -> None:
-  # file_path = "imports/Test 2.pdf"
-  # file_path = "imports/Test 1.pdf"
   file_name = "Test 1.pdf"
   id = add_to_documents(file_name)
 
@@ -15,28 +15,40 @@ def main() -> None:
     print("File contents extracted and saved.")
   else:
     print("extraction.json already exists.")
+    extracted_document = get_extraction(id)
+    
   document_summary = extracted_document["document_summary"]
   document_pages = extracted_document["pages"] 
+  
   embed_text = []
   metadata = []
   for page in document_pages:
-    for chunk in page["chunks"]:
+    for index, chunk in enumerate(page["chunks"]):
       embed_text.append(f"{chunk['heading']}: {chunk['search_text']}")
       metadata.append({
         "topic": chunk["topic"],
         "search_text": chunk["search_text"],
         "page_number": page["page_number"],
         "heading": chunk["heading"],
-        "box_2d": chunk["box_2d"]}
+        "box_2d": chunk["box_2d"],
+        "document_id": id,
+        "chunk_index": index # index in page
+          }
         )
 
   qdrant = Qdrant()
   qdrant.create_collection()
-  qdrant.embed(embed_text, metadata)
+  if (get_document_status(id) != "indexed"):
+    qdrant.embed(embed_text, metadata)
+    edit_document_status(id, "indexed")
+  else:
+    print("Document already embedded.")
+
   print("Document Summary:", document_summary)
   while True:
     prompt = input("Enter a question: ")
-    answer = qdrant.search(prompt)
+    if (prompt == "exit"): sys.exit()
+    answer = qdrant.search(prompt, id)
     if answer is None:
       print("No relevant notes found.")
       break;
